@@ -8,6 +8,7 @@ namespace ExamSchedulingSystem
     public partial class frmMain : Form
     {
         private Form? activeForm;
+        private readonly Button btnCourses = new() { Name = "btnCourses", Text = "Courses" };
         private readonly Button btnConflicts = new() { Name = "btnConflicts", Text = "Conflicts" };
         private readonly Dictionary<Button, Form> pages = new();
         private readonly Panel dashboard;
@@ -35,8 +36,9 @@ namespace ExamSchedulingSystem
             label8.Text = SampleData.Exams.Select(exam => exam.Room).Distinct().Count().ToString();
 
             pnlSidebar.AutoScroll = true;
+            pnlSidebar.Controls.Add(btnCourses);
             pnlSidebar.Controls.Add(btnConflicts);
-            var navigation = new[] { btnDashboard, btnTimetable, btnStudents, btnResources, btnConflicts };
+            var navigation = new[] { btnDashboard, btnTimetable, btnStudents, btnCourses, btnResources, btnConflicts };
             int inset = ResponsiveLayout.Pixels(this, 12);
             int buttonHeight = ResponsiveLayout.Pixels(this, 44);
             int gap = ResponsiveLayout.Pixels(this, 8);
@@ -73,6 +75,7 @@ namespace ExamSchedulingSystem
                 pnlSchedulePreview, btnViewSchedule, dgvSchedulePreview);
             // Connect the buttons to their click events
             btnStudents.Click += btnStudents_Click;
+            btnCourses.Click += (_, _) => OpenPage(() => new CoursesForm(), btnCourses);
             btnTimetable.Click += btnTimetable_Click;
             btnResources.Click += btnResources_Click;
             btnConflicts.Click += (_, _) => OpenPage(() => new ConflictsForm(), btnConflicts);
@@ -89,6 +92,7 @@ namespace ExamSchedulingSystem
             {
                 btnDashboard,
                 btnStudents,
+                btnCourses,
                 btnTimetable,
                 btnResources,
                 btnConflicts
