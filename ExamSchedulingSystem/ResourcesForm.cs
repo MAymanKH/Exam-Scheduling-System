@@ -2,7 +2,8 @@
 using System;
 using System.Data;
 using System.IO;
-using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using ExcelDataReader;
 
@@ -11,6 +12,8 @@ namespace Resource_Form
     public partial class ResourcesForm : Form
     {
         private DataTable originalData;
+        private CancellationTokenSource loadCts;
+        private int loadVersion = 0;
 
         public ResourcesForm()
         {
@@ -19,26 +22,28 @@ namespace Resource_Form
             System.Text.Encoding.RegisterProvider(
                 System.Text.CodePagesEncodingProvider.Instance);
 
-            // recource type 
+            // Resource Type
             cmbResourceType.Items.Clear();
             cmbResourceType.Items.Add("Rooms");
             cmbResourceType.Items.Add("Time Slots");
-            cmbResourceType.DropDownStyle = ComboBoxStyle.DropDownList;
+            cmbResourceType.DropDownStyle =
+                ComboBoxStyle.DropDownList;
 
-            // capacty filteration
+            // Capacity Filter
             cmbCapacityFilter.Items.Clear();
             cmbCapacityFilter.Items.Add("All");
             cmbCapacityFilter.Items.Add("1 - 50");
             cmbCapacityFilter.Items.Add("51 - 100");
             cmbCapacityFilter.Items.Add("100+");
-            cmbCapacityFilter.DropDownStyle = ComboBoxStyle.DropDownList;
+            cmbCapacityFilter.DropDownStyle =
+                ComboBoxStyle.DropDownList;
             cmbCapacityFilter.SelectedIndex = 0;
 
-            // Make date selection optional
+            // Date Filter
             dtpDateFilter.ShowCheckBox = true;
             dtpDateFilter.Checked = false;
 
-            // Make date selection optional
+            // Events
             cmbResourceType.SelectedIndexChanged +=
                 cmbResourceType_SelectedIndexChanged;
 
@@ -51,12 +56,14 @@ namespace Resource_Form
             dtpDateFilter.ValueChanged +=
                 dtpDateFilter_ValueChanged;
 
-            // Starting by showcasing the rooms
+            FormClosing += ResourcesForm_FormClosing;
+
+            // Initial loading
             cmbResourceType.SelectedIndex = 0;
         }
 
-        // Changing the data type
-        private void cmbResourceType_SelectedIndexChanged(
+        // Change resource type
+        private async void cmbResourceType_SelectedIndexChanged(
             object sender, EventArgs e)
         {
             bool showRooms = cmbResourceType.SelectedIndex == 0;
@@ -64,14 +71,25 @@ namespace Resource_Form
             cmbCapacityFilter.Visible = showRooms;
             dtpDateFilter.Visible = !showRooms;
 
-            LoadResourceData();
+            await LoadResourceDataAsync();
         }
 
-        // Loading data from the database
-        private void LoadResourceData()
+        // Async database loading
+        private async Task LoadResourceDataAsync()
         {
+            int currentVersion = ++loadVersion;
+
+            // Cancel previous loading if it is still running
+            loadCts?.Cancel();
+            loadCts?.Dispose();
+
+            loadCts = new CancellationTokenSource();
+            CancellationToken token = loadCts.Token;
+
             try
             {
+                DataTable table = new DataTable();
+
                 using (var con =
                     ExamSchedulingSystem.DatabaseConnection.GetConnection())
                 {
@@ -79,35 +97,82 @@ namespace Resource_Form
 
                     if (cmbResourceType.SelectedIndex == 0)
                     {
-                        query = "SELECT RoomID, RoomName, Capacity FROM Rooms";
+                        query = @"SELECT RoomID, RoomName, Capacity
+                                  FROM Rooms";
                     }
                     else
                     {
                         query = @"SELECT SlotID, SlotDate, StartTime, EndTime
-                                FROM TimeSlots";
+                                  FROM TimeSlots";
                     }
 
-                    using (var adapter =
-                        new Microsoft.Data.SqlClient.SqlDataAdapter(query, con))
+                    await con.OpenAsync(token);
+
+                    using (var command = con.CreateCommand())
                     {
-                        originalData = new DataTable();
-                        adapter.Fill(originalData);
+                        command.CommandText = query;
+
+                        using (var reader =
+                            await command.ExecuteReaderAsync(token))
+                        {
+                            // Create DataTable columns
+                            for (int i = 0; i < reader.FieldCount; i++)
+                            {
+                                table.Columns.Add(
+                                    reader.GetName(i),
+                                    reader.GetFieldType(i));
+                            }
+
+                            // Read rows asynchronously
+                            while (await reader.ReadAsync(token))
+                            {
+                                token.ThrowIfCancellationRequested();
+
+                                DataRow row = table.NewRow();
+
+                                for (int i = 0; i < reader.FieldCount; i++)
+                                {
+                                    row[i] = reader.GetValue(i);
+                                }
+
+                                table.Rows.Add(row);
+                            }
+                        }
                     }
                 }
+
+                // Ignore old results if another load started
+                if (currentVersion != loadVersion)
+                    return;
+
+                originalData = table;
 
                 PrepareSearchColumn();
                 ApplyFilters();
             }
+            catch (OperationCanceledException)
+            {
+                // Previous loading was cancelled
+            }
             catch (Exception ex)
             {
-                MessageBox.Show(
-                    "Error loading data: " + ex.Message);
+                if (currentVersion == loadVersion)
+                {
+                    MessageBox.Show(
+                        "Error loading resources: " + ex.Message,
+                        "Database Error",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Error);
+                }
             }
         }
 
-        // Preparing the search column
+        // Prepare searchable text
         private void PrepareSearchColumn()
         {
+            if (originalData == null)
+                return;
+
             if (!originalData.Columns.Contains("SearchText"))
             {
                 originalData.Columns.Add(
@@ -131,7 +196,7 @@ namespace Resource_Form
             }
         }
 
-        // Search and filtering application
+        // Search and filtering
         private void ApplyFilters()
         {
             if (originalData == null)
@@ -143,27 +208,34 @@ namespace Resource_Form
 
             foreach (DataRow row in originalData.Rows)
             {
+                // Search
                 bool matchesSearch =
                     Convert.ToString(row["SearchText"])
-                    .IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0;
+                    .IndexOf(
+                        search,
+                        StringComparison.OrdinalIgnoreCase) >= 0;
 
                 bool matchesCapacity = true;
                 bool matchesDate = true;
 
-                // Capacitance filter
+                // Capacity filter
                 if (cmbResourceType.SelectedIndex == 0 &&
+                    originalData.Columns.Contains("Capacity") &&
                     cmbCapacityFilter.SelectedIndex > 0)
                 {
-                    int capacity = Convert.ToInt32(row["Capacity"]);
+                    int capacity =
+                        Convert.ToInt32(row["Capacity"]);
 
                     switch (cmbCapacityFilter.SelectedIndex)
                     {
                         case 1:
-                            matchesCapacity = capacity >= 1 && capacity <= 50;
+                            matchesCapacity =
+                                capacity >= 1 && capacity <= 50;
                             break;
 
                         case 2:
-                            matchesCapacity = capacity >= 51 && capacity <= 100;
+                            matchesCapacity =
+                                capacity >= 51 && capacity <= 100;
                             break;
 
                         case 3:
@@ -174,15 +246,19 @@ namespace Resource_Form
 
                 // Date filter
                 if (cmbResourceType.SelectedIndex == 1 &&
+                    originalData.Columns.Contains("SlotDate") &&
                     dtpDateFilter.Checked)
                 {
-                    DateTime examDate = Convert.ToDateTime(row["SlotDate"]);
+                    DateTime slotDate =
+                        Convert.ToDateTime(row["SlotDate"]);
 
                     matchesDate =
-                        examDate.Date == dtpDateFilter.Value.Date;
+                        slotDate.Date == dtpDateFilter.Value.Date;
                 }
 
-                if (matchesSearch && matchesCapacity && matchesDate)
+                if (matchesSearch &&
+                    matchesCapacity &&
+                    matchesDate)
                 {
                     filteredData.ImportRow(row);
                 }
@@ -190,40 +266,41 @@ namespace Resource_Form
 
             dataGridView1.DataSource = filteredData;
 
-            // Hide search column
             if (dataGridView1.Columns.Contains("SearchText"))
             {
                 dataGridView1.Columns["SearchText"].Visible = false;
             }
         }
 
-        //Searching while writing
-        private void txtSearch_TextChanged(object sender, EventArgs e)
+        // Search event
+        private void txtSearch_TextChanged(
+            object sender, EventArgs e)
         {
             ApplyFilters();
         }
 
-        // Replacing the capacitor filter
+        // Capacity event
         private void cmbCapacityFilter_SelectedIndexChanged(
             object sender, EventArgs e)
         {
             ApplyFilters();
         }
 
-        // Changing History
+        // Date event
         private void dtpDateFilter_ValueChanged(
             object sender, EventArgs e)
         {
             ApplyFilters();
         }
 
-        // Import an Excel file
+        // Excel Import
         private void button1_Click(object sender, EventArgs e)
         {
-            using (OpenFileDialog openFileDialog = new OpenFileDialog()
-            {
-                Filter = "Excel Files|*.xls;*.xlsx"
-            })
+            using (OpenFileDialog openFileDialog =
+                new OpenFileDialog()
+                {
+                    Filter = "Excel Files|*.xls;*.xlsx"
+                })
             {
                 if (openFileDialog.ShowDialog() == DialogResult.OK)
                 {
@@ -269,16 +346,24 @@ namespace Resource_Form
             }
         }
 
+        private void ResourcesForm_FormClosing(
+            object sender, FormClosingEventArgs e)
+        {
+            loadCts?.Cancel();
+        }
+
         private void dataGridView1_CellContentClick_1(
             object sender, DataGridViewCellEventArgs e)
         {
         }
 
-        private void textBox1_TextChanged(object sender, EventArgs e)
+        private void textBox1_TextChanged(
+            object sender, EventArgs e)
         {
         }
 
-        private void Form1_Load(object sender, EventArgs e)
+        private void Form1_Load(
+            object sender, EventArgs e)
         {
         }
     }
