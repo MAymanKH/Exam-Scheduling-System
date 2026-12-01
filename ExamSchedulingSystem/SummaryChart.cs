@@ -3,13 +3,12 @@ namespace ExamSchedulingSystem
     internal sealed class SummaryChart : Control
     {
         private readonly string title;
-        private readonly (string Label, int Value)[] values;
+        private (string Label, int Value)[] values = [];
         private readonly string suffix;
 
         internal SummaryChart(string title, IEnumerable<(string Label, int Value)> values, string suffix = "")
         {
             this.title = title;
-            this.values = values.ToArray();
             this.suffix = suffix;
             Name = "summaryChart";
             BackColor = Color.FromArgb(30, 41, 59);
@@ -19,7 +18,14 @@ namespace ExamSchedulingSystem
             DoubleBuffered = true;
             SetStyle(ControlStyles.ResizeRedraw, true);
             AccessibleName = title;
+            SetValues(values);
+        }
+
+        internal void SetValues(IEnumerable<(string Label, int Value)> values)
+        {
+            this.values = values.ToArray();
             AccessibleDescription = string.Join("; ", this.values.Select(v => $"{v.Label}: {v.Value}{suffix}"));
+            Invalidate();
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -47,8 +53,6 @@ namespace ExamSchedulingSystem
             }
         }
 
-        internal static SummaryChart Subjects() => new("Enrollments by subject", SampleData.Exams
-            .GroupBy(e => new string(e.Course.TakeWhile(char.IsLetter).ToArray())).Select(g => (g.Key, g.Sum(e => e.Students))));
         internal static SummaryChart Days() => new("Busiest exam days", SampleData.Exams.GroupBy(e => e.Date)
             .OrderByDescending(g => g.Count()).ThenBy(g => g.Key).Take(5).Select(g => (g.Key.ToString("dd MMM"), g.Count())));
         internal static SummaryChart Enrollment() => new("Most enrolled courses", SampleData.Exams.OrderByDescending(e => e.Students)

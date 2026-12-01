@@ -12,3 +12,5 @@
    Use a trusted SQL Server certificate for a shared server and keep credentials out of the repository.
 
 Module code can use `using var connection = Database.CreateConnection();`, then open the connection with `Open()` or `OpenAsync()`. Each module owns its seed data and queries.
+
+The dashboard reads totals and enrollments from the database and uses the most recently created schedule for the timetable preview and conflict count. It counts each overlapping exam pair once per enrolled student, even when an exam uses multiple rooms. Click **Dashboard** to refresh after data changes.

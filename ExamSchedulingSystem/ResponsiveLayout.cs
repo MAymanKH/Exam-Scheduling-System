@@ -121,6 +121,9 @@ namespace ExamSchedulingSystem
             foreach (var control in content.Controls.Cast<Control>().ToArray()) { control.Anchor = AnchorStyles.Top | AnchorStyles.Left; dashboard.Controls.Add(control); }
             content.Controls.Add(dashboard);
             dashboard.Controls.Add(chart);
+            foreach (var card in cards)
+                foreach (var metric in card.Controls.OfType<Label>().Where(label => label.Font == AppStyle.Metric))
+                    metric.SizeChanged += (_, _) => metric.Left = (card.ClientSize.Width - metric.Width) / 2;
             void Arrange()
             {
                 dashboard.AutoScroll = false;
