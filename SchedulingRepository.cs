@@ -210,7 +210,9 @@ namespace ExamSchedulingSystem.Scheduling.Data
             const string sql = @"
                 SELECT ex.ExamID, c.CourseID, c.CourseName,
                        t.ExamDate, t.StartTime, t.EndTime,
-                       r.RoomName, r.Capacity
+                       r.RoomName, r.Capacity,
+                       (SELECT COUNT(*) FROM dbo.Enrollments en
+                        WHERE en.CourseID = c.CourseID) AS Students
                 FROM dbo.Exams ex
                 JOIN dbo.Courses c          ON c.CourseID = ex.CourseID
                 JOIN dbo.ExamAllocations a  ON a.ExamID   = ex.ExamID
