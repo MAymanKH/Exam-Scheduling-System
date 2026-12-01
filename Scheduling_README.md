@@ -1,71 +1,29 @@
 # Scheduling module
 
-Owner: Scheduling. Tables: `Schedules`, `Exams`, `ExamAllocations`.
+Code: `ExamSchedulingSystem/Scheduling/` — SQL: `Database/Scheduling.sql` (optional sample schedule; `Setup.sql` already creates the tables).
 
-## Structure
-```
-Scheduling/
-├─ Database/Scheduling_Schema.sql        tables + sample schedule
-├─ Models/SchedulingModels.cs            plain data classes
-├─ Algorithm/ExamSchedulerAlgorithm.cs   greedy algorithm (no SQL inside)
-├─ Data/SchedulingRepository.cs          SqlDataReader, transaction, DataTable
-└─ Services/SchedulingService.cs         what the form calls
-```
+| File | Job |
+|---|---|
+| `SchedulingModels.cs` | Plain data classes (courses, rooms, slots, exams) |
+| `ExamSchedulerAlgorithm.cs` | Greedy algorithm, no SQL inside |
+| `SchedulingRepository.cs` | `SqlDataReader` reads, transactional save, `DataTable` reads |
+| `SchedulingService.cs` | What `TimetableForm` calls |
 
-## Setup
-1. Run the teammates' scripts first (Students, Courses, Enrollments, Rooms, TimeSlots).
-2. Run `Database/Scheduling_Schema.sql`.
-3. `dotnet add package Microsoft.Data.SqlClient` (if not already added).
-4. Copy the folders into the project. If your root namespace is not `ExamSchedulingSystem`, replace it.
-   The code uses implicit usings (.NET 6+) and nullable annotations.
+## Flow (Timetable page)
+- **Page opens:** shows the most recent saved schedule, if there is one.
+- **Generate:** `Generate()` -> `Save(result)` -> `GetScheduleDetails(scheduleId)` -> grid.
+  - No enrollments, or no courses/rooms/time slots: message, nothing is saved.
+  - Nothing could be scheduled: message with each course and its reason, nothing is saved.
+  - Some courses left out: the schedule is saved and the message lists them.
 
-## Using it from the form
-The repository takes a connection factory so it works with whatever the shared
-connection class looks like. Adjust the lambda to the real class/method name:
-
-```csharp
-private readonly SchedulingService _scheduling =
-    new SchedulingService(new SchedulingRepository(() => DbConnection.GetConnection()));
-
-private void btnGenerate_Click(object sender, EventArgs e)
-{
-    try
-    {
-        var result = _scheduling.Generate();
-        if (result.Assignments.Count == 0)
-        {
-            MessageBox.Show("No exam could be scheduled.");
-            return;
-        }
-
-        int scheduleId = _scheduling.Save(result);              // transaction inside
-        dgvSchedule.DataSource = _scheduling.GetScheduleDetails(scheduleId);
-
-        if (!result.IsComplete)
-        {
-            var msg = string.Join(Environment.NewLine,
-                result.Unscheduled.Select(u => $"{u.Course.CourseID}: {u.Reason}"));
-            MessageBox.Show("Some courses could not be scheduled:" + Environment.NewLine + msg);
-        }
-    }
-    catch (Microsoft.Data.SqlClient.SqlException ex)
-    {
-        MessageBox.Show("Database error: " + ex.Message);
-    }
-    catch (InvalidOperationException ex)
-    {
-        MessageBox.Show(ex.Message);
-    }
-}
-```
-
-## Rules enforced by the algorithm
+## Rules enforced
 - No student has two exams in overlapping slots (derived from Enrollments).
 - No room is used twice in overlapping slots.
 - Room capacity covers the enrolled students (an exam may use several rooms).
 - One exam per course per schedule.
+- An exam can need several back-to-back slots (`CourseInfo.SlotsNeeded`): same day, next slot starts exactly when the previous ends (`MaxGapBetweenSlots` allows a gap), same rooms for all of them.
 - Schedule + exams + allocations are saved in one transaction (Commit / Rollback).
 
 ## Known limits
-- Greedy algorithm: it may leave some courses unscheduled even when a perfect solution exists. Unscheduled courses are reported with a reason.
-- Not tested against a real database yet — run the SQL script and click Generate with the real teammates' data before merging.
+- The database has no column for "slots needed", so every course gets 1 slot unless `Generate(slotsNeededByCourse)` is given a `CourseID -> slots` dictionary.
+- Greedy algorithm: it may leave courses unscheduled even if a perfect solution exists.
