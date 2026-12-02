@@ -1,5 +1,7 @@
 using System;
 using System.Data;
+using System.Collections.Generic;
+using System.Linq;
 using System.Windows.Forms;
 
 namespace ExamSchedulingSystem
@@ -11,12 +13,20 @@ namespace ExamSchedulingSystem
 
         private DataTable studentsTable = new DataTable();
 
+        private readonly SummaryChart enrollmentChart;
+
         public Student_information()
         {
             InitializeComponent();
 
+            enrollmentChart = new SummaryChart(
+                "Most enrolled courses",
+                Array.Empty<(string Label, int Value)>());
+
             AppStyle.Apply(this);
+
             lblDataTitle.Font = AppStyle.Heading;
+
             button1.Width = 190;
 
             ResponsiveLayout.Import(
@@ -26,7 +36,8 @@ namespace ExamSchedulingSystem
                 textBox1,
                 button1,
                 pnlData,
-                SummaryChart.Enrollment()
+                enrollmentChart,
+                CreateSearchFilters()
             );
 
             LoadStudents();
@@ -39,9 +50,11 @@ namespace ExamSchedulingSystem
             {
                 studentsTable = studentRepository.GetAllStudents();
 
-                dataGridView1.DataSource = studentsTable;
+                dataGridView1.DataSource = studentsTable.DefaultView;
 
                 UpdateStudentCount();
+
+                UpdateEnrollmentChart(studentsTable.DefaultView);
             }
             catch (Exception ex)
             {
@@ -54,10 +67,75 @@ namespace ExamSchedulingSystem
             }
         }
 
+        // Update chart using the same data displayed in the table
+        private void UpdateEnrollmentChart(DataView view)
+        {
+            var courseCounts =
+                new Dictionary<string, int>(
+                    StringComparer.OrdinalIgnoreCase);
+
+            foreach (DataRowView student in view)
+            {
+                string courses =
+                    Convert.ToString(student["Courses"]) ?? string.Empty;
+
+                foreach (string course in courses.Split(
+                    ',',
+                    StringSplitOptions.RemoveEmptyEntries |
+                    StringSplitOptions.TrimEntries))
+                {
+                    if (courseCounts.ContainsKey(course))
+                    {
+                        courseCounts[course]++;
+                    }
+                    else
+                    {
+                        courseCounts[course] = 1;
+                    }
+                }
+            }
+
+            enrollmentChart.SetValues(
+                courseCounts
+                    .OrderByDescending(item => item.Value)
+                    .ThenBy(item => item.Key)
+                    .Take(5)
+                    .Select(item => (item.Key, item.Value))
+            );
+        }
+
+        // Search box and button in one row
+        private FlowLayoutPanel CreateSearchFilters()
+        {
+            txtSearch.Text = string.Empty;
+
+            txtSearch.Width = 320;
+
+            btnSearch.Width = 110;
+
+            btnSearch.Height = txtSearch.Height + 2;
+
+            var filters = new FlowLayoutPanel
+            {
+                AutoSize = true,
+                WrapContents = false,
+                FlowDirection = FlowDirection.LeftToRight,
+                Margin = Padding.Empty,
+                Padding = Padding.Empty
+            };
+
+            filters.Controls.AddRange(
+                new Control[] { txtSearch, btnSearch });
+
+            return filters;
+        }
+
         // Refresh students
         private void RefreshStudents()
         {
             textBox1.Clear();
+
+            txtSearch.Clear();
 
             LoadStudents();
         }
@@ -89,11 +167,13 @@ namespace ExamSchedulingSystem
                         searchText.Replace("'", "''");
 
                     view.RowFilter =
-                        $"Convert([Student ID], 'System.String') LIKE '%{escapedText}%' " +
+                        $"[Student ID] LIKE '%{escapedText}%' " +
                         $"OR [Student Name] LIKE '%{escapedText}%'";
                 }
 
                 dataGridView1.DataSource = view;
+
+                UpdateEnrollmentChart(view);
             }
             catch (Exception ex)
             {

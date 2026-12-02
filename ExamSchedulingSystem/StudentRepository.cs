@@ -29,8 +29,7 @@ namespace ExamSchedulingSystem
                 ORDER BY s.StudentID;
             ";
 
-            // mohamed ayman
-            using (SqlConnection connection = DatabaseConnection.GetConnection())
+            using (SqlConnection connection = Database.CreateConnection())
             {
                 using (SqlDataAdapter adapter =
                        new SqlDataAdapter(query, connection))
