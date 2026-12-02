@@ -2,15 +2,19 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
+using Microsoft.Data.SqlClient;
 
 namespace ExamSchedulingSystem
 {
     public partial class frmMain : Form
     {
         private Form? activeForm;
+        private readonly Button btnCourses = new() { Name = "btnCourses", Text = "Courses" };
         private readonly Button btnConflicts = new() { Name = "btnConflicts", Text = "Conflicts" };
         private readonly Dictionary<Button, Form> pages = new();
         private readonly Panel dashboard;
+        private readonly SummaryChart enrollmentChart = new("Enrollments by subject", []);
+        private bool loadingDashboard;
         internal bool LogoutRequested { get; private set; }
 
         public frmMain()
@@ -27,16 +31,10 @@ namespace ExamSchedulingSystem
             foreach (var label in new[] { label3, label5, label7, label9 }) label.Font = AppStyle.Section;
             foreach (var label in new[] { label2, label4, label6, label8 }) label.Font = AppStyle.Metric;
 
-            foreach (var exam in SampleData.Exams)
-                dgvSchedulePreview.Rows.Add(exam.Course, exam.Date.ToString("dd MMM yyyy"), $"{exam.Start} - {exam.End}", exam.Room);
-            label2.Text = SampleData.Students().Rows.Count.ToString();
-            label4.Text = SampleData.Exams.Select(exam => exam.Course).Distinct().Count().ToString();
-            label6.Text = ConflictReport.Find(SampleData.StudentRecords, SampleData.Exams).Count.ToString();
-            label8.Text = SampleData.Exams.Select(exam => exam.Room).Distinct().Count().ToString();
-
             pnlSidebar.AutoScroll = true;
+            pnlSidebar.Controls.Add(btnCourses);
             pnlSidebar.Controls.Add(btnConflicts);
-            var navigation = new[] { btnDashboard, btnTimetable, btnStudents, btnResources, btnConflicts };
+            var navigation = new[] { btnDashboard, btnTimetable, btnStudents, btnCourses, btnResources, btnConflicts };
             int inset = ResponsiveLayout.Pixels(this, 12);
             int buttonHeight = ResponsiveLayout.Pixels(this, 44);
             int gap = ResponsiveLayout.Pixels(this, 8);
@@ -68,11 +66,12 @@ namespace ExamSchedulingSystem
             PlaceLogout();
             logout.Click += (_, _) => { LogoutRequested = true; Close(); };
             btnGenerateSchedule.Dispose();
-            dashboard = ResponsiveLayout.Dashboard(this, pnlContent, label1, SummaryChart.Subjects(),
+            dashboard = ResponsiveLayout.Dashboard(this, pnlContent, label1, enrollmentChart,
                 new[] { pnlStudentsCard, pnlCoursesCard, pnlConflictsCard, pnlHallsCard },
                 pnlSchedulePreview, btnViewSchedule, dgvSchedulePreview);
             // Connect the buttons to their click events
             btnStudents.Click += btnStudents_Click;
+            btnCourses.Click += (_, _) => OpenPage(() => new CoursesForm(), btnCourses);
             btnTimetable.Click += btnTimetable_Click;
             btnResources.Click += btnResources_Click;
             btnConflicts.Click += (_, _) => OpenPage(() => new ConflictsForm(), btnConflicts);
@@ -80,6 +79,50 @@ namespace ExamSchedulingSystem
 
             // Select Dashboard when the program starts
             SetActiveButton(btnDashboard);
+            Shown += async (_, _) => await RefreshDashboardAsync();
+        }
+
+        private async Task RefreshDashboardAsync()
+        {
+            if (loadingDashboard)
+                return;
+
+            loadingDashboard = true;
+            lblScheduleTitle.Text = "Loading dashboard...";
+            try
+            {
+                var data = await DashboardData.LoadAsync();
+                if (IsDisposed)
+                    return;
+
+                label2.Text = data.Students.ToString();
+                label4.Text = data.Courses.ToString();
+                label6.Text = data.Conflicts.ToString();
+                label8.Text = data.Halls.ToString();
+                enrollmentChart.SetValues(data.EnrollmentsBySubject);
+                dgvSchedulePreview.Rows.Clear();
+                foreach (var exam in data.Exams)
+                {
+                    string time = $"{exam.Start:hh\\:mm} - {exam.End:hh\\:mm}";
+                    dgvSchedulePreview.Rows.Add(exam.CourseId, exam.Date.ToString("dd MMM yyyy"), time, exam.Room);
+                }
+
+                lblScheduleTitle.Text = data.ScheduleId is null ? "No saved timetable" : "Exam Timetable";
+            }
+            catch (Exception ex) when (ex is SqlException or ArgumentException)
+            {
+                if (IsDisposed)
+                    return;
+
+                label2.Text = label4.Text = label6.Text = label8.Text = "-";
+                enrollmentChart.SetValues([]);
+                dgvSchedulePreview.Rows.Clear();
+                lblScheduleTitle.Text = "Database unavailable";
+            }
+            finally
+            {
+                loadingDashboard = false;
+            }
         }
 
         // Change the color of the selected button
@@ -89,6 +132,7 @@ namespace ExamSchedulingSystem
             {
                 btnDashboard,
                 btnStudents,
+                btnCourses,
                 btnTimetable,
                 btnResources,
                 btnConflicts
@@ -149,13 +193,14 @@ namespace ExamSchedulingSystem
             }
         }
 
-        private void btnDashboard_Click(object sender, EventArgs e)
+        private async void btnDashboard_Click(object sender, EventArgs e)
         {
             activeForm?.Hide();
             activeForm = null;
             dashboard.Show();
             dashboard.BringToFront();
             SetActiveButton(btnDashboard);
+            await RefreshDashboardAsync();
         }
         private void btnStudents_Click(object sender, EventArgs e)
         {
