@@ -1,4 +1,4 @@
-namespace ExamSchedulingSystem
+﻿namespace ExamSchedulingSystem
 {
     partial class Student_information
     {
@@ -47,7 +47,7 @@ namespace ExamSchedulingSystem
             textBox1.ReadOnly = true;
             textBox1.Size = new Size(475, 27);
             textBox1.TabIndex = 0;
-            textBox1.Text = "Sample data";
+            textBox1.Text = "Choose an Excel or CSV file";
             // 
             // button1
             // 
@@ -121,7 +121,7 @@ namespace ExamSchedulingSystem
             txtSearch.PlaceholderText = "Search by Student ID or Name...";
             txtSearch.Size = new Size(475, 27);
             txtSearch.TabIndex = 5;
-            txtSearch.Text = "Sample data";
+            txtSearch.Text = string.Empty;
             // 
             // btnSearch
             // 
