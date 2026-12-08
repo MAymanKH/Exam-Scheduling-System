@@ -102,7 +102,8 @@
                     body.RowStyles[0].Height = Pixels(form, Math.Clamp(form.ClientSize.Height / 4, 116, 186)) + Pixels(form, 12);
                 bool narrow = form.ClientSize.Width < Pixels(form, 620);
                 layout.SuspendLayout();
-                layout.SetColumnSpan(input, narrow ? 2 : 1);
+                if (input != null)
+                    layout.SetColumnSpan(input, narrow ? 2 : 1);
                 layout.SetCellPosition(action, new TableLayoutPanelCellPosition(narrow ? 0 : 1, narrow ? 3 : 2));
                 layout.SetColumnSpan(action, narrow ? 2 : 1);
                 layout.RowCount = narrow ? 5 : 4;

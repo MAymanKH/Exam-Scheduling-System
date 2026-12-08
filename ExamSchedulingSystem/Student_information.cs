@@ -25,6 +25,7 @@ namespace ExamSchedulingSystem
                 this,
                 lblDataTitle,
                 label1,
+                null,
                 button1,
                 pnlData,
                 enrollmentChart,
