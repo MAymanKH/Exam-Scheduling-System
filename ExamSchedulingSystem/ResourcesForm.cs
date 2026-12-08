@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using ExcelDataReader;
+using ExamSchedulingSystem;
 
 namespace Resource_Form
 {
@@ -90,21 +91,22 @@ namespace Resource_Form
             {
                 DataTable table = new DataTable();
 
-                using (var con =
-                    ExamSchedulingSystem.DatabaseConnection.GetConnection())
+                using (var con = Database.CreateConnection())
                 {
                     string query;
+
 
                     if (cmbResourceType.SelectedIndex == 0)
                     {
                         query = @"SELECT RoomID, RoomName, Capacity
-                                  FROM Rooms";
+              FROM Rooms";
                     }
                     else
                     {
-                        query = @"SELECT SlotID, SlotDate, StartTime, EndTime
-                                  FROM TimeSlots";
+                        query = @"SELECT SlotID, ExamDate, StartTime, EndTime
+              FROM TimeSlots";
                     }
+
 
                     await con.OpenAsync(token);
 
@@ -246,14 +248,14 @@ namespace Resource_Form
 
                 // Date filter
                 if (cmbResourceType.SelectedIndex == 1 &&
-                    originalData.Columns.Contains("SlotDate") &&
-                    dtpDateFilter.Checked)
+                     originalData.Columns.Contains("ExamDate") &&
+                     dtpDateFilter.Checked)
                 {
-                    DateTime slotDate =
-                        Convert.ToDateTime(row["SlotDate"]);
+                    DateTime ExamDate =
+                        Convert.ToDateTime(row["ExamDate"]);
 
                     matchesDate =
-                        slotDate.Date == dtpDateFilter.Value.Date;
+                        ExamDate.Date == dtpDateFilter.Value.Date;
                 }
 
                 if (matchesSearch &&
