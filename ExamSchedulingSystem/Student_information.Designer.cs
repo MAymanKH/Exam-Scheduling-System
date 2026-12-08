@@ -1,4 +1,4 @@
-namespace ExamSchedulingSystem
+﻿namespace ExamSchedulingSystem
 {
     partial class Student_information
     {
@@ -28,7 +28,6 @@ namespace ExamSchedulingSystem
         /// </summary>
         private void InitializeComponent()
         {
-            textBox1 = new TextBox();
             button1 = new Button();
             dataGridView1 = new DataGridView();
             pnlData = new Panel();
@@ -40,15 +39,6 @@ namespace ExamSchedulingSystem
             pnlData.SuspendLayout();
             SuspendLayout();
             // 
-            // textBox1
-            // 
-            textBox1.Location = new Point(49, 144);
-            textBox1.Name = "textBox1";
-            textBox1.ReadOnly = true;
-            textBox1.Size = new Size(475, 27);
-            textBox1.TabIndex = 0;
-            textBox1.Text = "Sample data";
-            // 
             // button1
             // 
             button1.BackColor = Color.FromArgb(79, 70, 229);
@@ -58,7 +48,7 @@ namespace ExamSchedulingSystem
             button1.Name = "button1";
             button1.Size = new Size(247, 52);
             button1.TabIndex = 1;
-            button1.Text = "Import students";
+            button1.Text = "Refresh students";
             button1.UseVisualStyleBackColor = false;
             button1.Click += button1_Click_1;
             // 
@@ -121,7 +111,8 @@ namespace ExamSchedulingSystem
             txtSearch.PlaceholderText = "Search by Student ID or Name...";
             txtSearch.Size = new Size(475, 27);
             txtSearch.TabIndex = 5;
-            txtSearch.Text = "Sample data";
+            txtSearch.Text = string.Empty;
+            txtSearch.TextChanged += txtSearch_TextChanged;
             // 
             // btnSearch
             // 
@@ -147,7 +138,6 @@ namespace ExamSchedulingSystem
             Controls.Add(label1);
             Controls.Add(pnlData);
             Controls.Add(button1);
-            Controls.Add(textBox1);
             Font = new Font("Segoe UI", 9F, FontStyle.Bold, GraphicsUnit.Point, 0);
             Name = "Student_information";
             Text = "Student_information";
@@ -160,7 +150,6 @@ namespace ExamSchedulingSystem
 
         #endregion
 
-        private TextBox textBox1;
         private Button button1;
         private DataGridView dataGridView1;
         private Panel pnlData;

@@ -24,7 +24,7 @@ namespace ExamSchedulingSystem
             ForeColor = Color.White;
             var title = new Label { Text = "Courses", AutoSize = true };
             var btnSearch = new Button { Text = "Search", Width = 90 };
-            cmbSubject.Items.AddRange(["All", "CS", "MATH", "IS", "AI", "BUS"]);
+            cmbSubject.Items.AddRange(["All", "CS", "MATH", "IS", "AI"]);
             cmbSubject.SelectedIndex = 0;
 
             var filters = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true };
@@ -47,17 +47,21 @@ namespace ExamSchedulingSystem
             AppStyle.Apply(this);
             title.Font = AppStyle.Heading;
             AcceptButton = btnSearch;
-            btnSearch.Click += (_, _) => LoadCourses();
-            cmbSubject.SelectedIndexChanged += (_, _) => LoadCourses();
-            Shown += (_, _) => LoadCourses();
+            btnSearch.Click += async (_, _) => await LoadCoursesAsync();
+            cmbSubject.SelectedIndexChanged += async (_, _) => await LoadCoursesAsync();
+            Shown += async (_, _) => await LoadCoursesAsync();
         }
 
-        private void LoadCourses()
+        private async Task LoadCoursesAsync()
         {
+            lblStatus.Text = "Loading courses...";
             try
             {
                 var subject = cmbSubject.SelectedIndex > 0 ? cmbSubject.Text : string.Empty;
-                var courses = CoursesDatabase.GetCourses(txtSearch.Text, subject);
+                var courses = await CoursesDatabase.GetCoursesAsync(txtSearch.Text, subject);
+                if (IsDisposed)
+                    return;
+
                 dgvCourses.DataSource = courses;
                 dgvCourses.Columns["CourseID"].HeaderText = "Course code";
                 dgvCourses.Columns["CourseName"].HeaderText = "Course name";
@@ -66,6 +70,9 @@ namespace ExamSchedulingSystem
             }
             catch (Exception ex) when (ex is SqlException or ArgumentException)
             {
+                if (IsDisposed)
+                    return;
+
                 dgvCourses.DataSource = null;
                 lblStatus.Text = "Could not load courses from the database.";
             }

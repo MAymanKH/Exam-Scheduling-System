@@ -1,118 +1,100 @@
-using System;
+﻿using System;
 using System.Data;
-using System.Collections.Generic;
-using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace ExamSchedulingSystem
 {
     public partial class Student_information : Form
     {
-        private StudentRepository studentRepository =
-            new StudentRepository();
-
+        private readonly StudentRepository studentRepository = new StudentRepository();
         private DataTable studentsTable = new DataTable();
-
         private readonly SummaryChart enrollmentChart;
+        private bool isLoadingStudents;
 
         public Student_information()
         {
             InitializeComponent();
-
             enrollmentChart = new SummaryChart(
                 "Most enrolled courses",
                 Array.Empty<(string Label, int Value)>());
-
             AppStyle.Apply(this);
-
             lblDataTitle.Font = AppStyle.Heading;
-
             button1.Width = 190;
-
             ResponsiveLayout.Import(
                 this,
                 lblDataTitle,
                 label1,
-                textBox1,
+                null,
                 button1,
                 pnlData,
                 enrollmentChart,
-                CreateSearchFilters()
-            );
-
-            LoadStudents();
+                CreateSearchFilters());
+            Shown += async (_, _) => await LoadStudentsAsync();
         }
 
-        // Load students from SQL Server
-        private void LoadStudents()
+        private async Task LoadStudentsAsync()
         {
+            if (isLoadingStudents || IsDisposed)
+                return;
+
+            isLoadingStudents = true;
+            button1.Enabled = false;
+            Cursor = Cursors.WaitCursor;
+
             try
             {
-                studentsTable = studentRepository.GetAllStudents();
+                // Load into a local table first. The visible grid is updated only
+                // after the asynchronous database read has completed successfully.
+                DataTable loadedStudents = await studentRepository.GetAllStudentsAsync();
+                if (IsDisposed)
+                    return;
 
+                studentsTable = loadedStudents;
+                label1.Text = "Data source: SQL Server database";
                 dataGridView1.DataSource = studentsTable.DefaultView;
-
-                UpdateStudentCount();
-
+                UpdateStudentCount(studentsTable.DefaultView);
                 UpdateEnrollmentChart(studentsTable.DefaultView);
             }
             catch (Exception ex)
             {
                 MessageBox.Show(
-                    "Error loading students:\n" + ex.Message,
+                    "Unable to load students from the database:\n" + ex.Message,
                     "Database Error",
                     MessageBoxButtons.OK,
-                    MessageBoxIcon.Error
-                );
+                    MessageBoxIcon.Error);
             }
-        }
-
-        // Update chart using the same data displayed in the table
-        private void UpdateEnrollmentChart(DataView view)
-        {
-            var courseCounts =
-                new Dictionary<string, int>(
-                    StringComparer.OrdinalIgnoreCase);
-
-            foreach (DataRowView student in view)
+            finally
             {
-                string courses =
-                    Convert.ToString(student["Courses"]) ?? string.Empty;
-
-                foreach (string course in courses.Split(
-                    ',',
-                    StringSplitOptions.RemoveEmptyEntries |
-                    StringSplitOptions.TrimEntries))
+                isLoadingStudents = false;
+                if (!IsDisposed)
                 {
-                    if (courseCounts.ContainsKey(course))
-                    {
-                        courseCounts[course]++;
-                    }
-                    else
-                    {
-                        courseCounts[course] = 1;
-                    }
+                    button1.Enabled = true;
+                    Cursor = Cursors.Default;
                 }
             }
-
-            enrollmentChart.SetValues(
-                courseCounts
-                    .OrderByDescending(item => item.Value)
-                    .ThenBy(item => item.Key)
-                    .Take(5)
-                    .Select(item => (item.Key, item.Value))
-            );
         }
 
-        // Search box and button in one row
+        private async void button1_Click_1(object? sender, EventArgs e)
+        {
+            await LoadStudentsAsync();
+        }
+
+        private void btnSearch_Click(object sender, EventArgs e)
+        {
+            ApplyStudentSearch();
+        }
+
+        private void txtSearch_TextChanged(object sender, EventArgs e)
+        {
+            ApplyStudentSearch();
+        }
+
         private FlowLayoutPanel CreateSearchFilters()
         {
             txtSearch.Text = string.Empty;
-
             txtSearch.Width = 320;
-
             btnSearch.Width = 110;
-
             btnSearch.Height = txtSearch.Height + 2;
 
             var filters = new FlowLayoutPanel
@@ -123,79 +105,60 @@ namespace ExamSchedulingSystem
                 Margin = Padding.Empty,
                 Padding = Padding.Empty
             };
-
-            filters.Controls.AddRange(
-                new Control[] { txtSearch, btnSearch });
-
+            filters.Controls.AddRange(new Control[] { txtSearch, btnSearch });
             return filters;
         }
 
-        // Refresh students
-        private void RefreshStudents()
+        private void ApplyStudentSearch()
         {
-            textBox1.Clear();
+            if (studentsTable.Columns.Count == 0)
+                return;
 
-            txtSearch.Clear();
+            string searchText = txtSearch.Text.Trim().Replace("'", "''");
+            DataView view = studentsTable.DefaultView;
 
-            LoadStudents();
+            view.RowFilter = string.IsNullOrWhiteSpace(searchText)
+                ? string.Empty
+                : $"CONVERT([Student ID], 'System.String') LIKE '%{searchText}%' " +
+                  $"OR [Student Name] LIKE '%{searchText}%'";
+
+            dataGridView1.DataSource = view;
+            UpdateStudentCount(view);
+            UpdateEnrollmentChart(view);
         }
 
-        // Update total students count
-        private void UpdateStudentCount()
+        private void UpdateStudentCount(DataView view)
         {
-            int totalStudents = studentsTable.Rows.Count;
-
-            lblDataTitle.Text = $"Students ({totalStudents})";
+            lblDataTitle.Text = $"Students ({view.Count})";
         }
 
-        // Search by Student ID or Student Name
-        private void SearchStudents()
+        private void UpdateEnrollmentChart(DataView view)
         {
-            try
+            // Keep the existing chart component in this project and refresh it
+            // from the currently visible student rows.
+            var courseCounts = new System.Collections.Generic.Dictionary<string, int>(
+                StringComparer.OrdinalIgnoreCase);
+
+            foreach (DataRowView student in view)
             {
-                string searchText = txtSearch.Text.Trim();
-
-                DataView view = studentsTable.DefaultView;
-
-                if (string.IsNullOrEmpty(searchText))
+                string courses = Convert.ToString(student["Courses"]) ?? string.Empty;
+                foreach (string course in courses.Split(
+                    ',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                 {
-                    view.RowFilter = "";
+                    if (courseCounts.ContainsKey(course))
+                        courseCounts[course]++;
+                    else
+                        courseCounts[course] = 1;
                 }
-                else
-                {
-                    string escapedText =
-                        searchText.Replace("'", "''");
-
-                    view.RowFilter =
-                        $"[Student ID] LIKE '%{escapedText}%' " +
-                        $"OR [Student Name] LIKE '%{escapedText}%'";
-                }
-
-                dataGridView1.DataSource = view;
-
-                UpdateEnrollmentChart(view);
             }
-            catch (Exception ex)
-            {
-                MessageBox.Show(
-                    "Error searching students:\n" + ex.Message,
-                    "Search Error",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error
-                );
-            }
-        }
 
-        // Search button event
-        private void btnSearch_Click(object sender, EventArgs e)
-        {
-            SearchStudents();
-        }
-
-        // Import / Refresh button event
-        private void button1_Click_1(object? sender, EventArgs e)
-        {
-            RefreshStudents();
+            enrollmentChart.SetValues(
+                System.Linq.Enumerable.Select(
+                    System.Linq.Enumerable.Take(
+                        System.Linq.Enumerable.ThenBy(
+                            System.Linq.Enumerable.OrderByDescending(courseCounts, item => item.Value),
+                            item => item.Key), 5),
+                    item => (item.Key, item.Value)));
         }
     }
 }

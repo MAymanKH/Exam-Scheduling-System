@@ -1,4 +1,4 @@
-namespace ExamSchedulingSystem
+﻿namespace ExamSchedulingSystem
 {
     internal static class ResponsiveLayout
     {
@@ -42,7 +42,7 @@ namespace ExamSchedulingSystem
             return fields;
         }
 
-        internal static void Import(Form form, Label title, Label source, TextBox input, Button action, Panel card, SummaryChart? chart, Control? filters = null)
+        internal static void Import(Form form, Label title, Label source, TextBox? input, Button action, Panel card, SummaryChart? chart, Control? filters = null)
         {
             form.MinimumSize = new Size(400, 400);
             form.AutoScroll = false;
@@ -61,9 +61,12 @@ namespace ExamSchedulingSystem
             layout.Controls.Add(source, 0, 1);
             layout.SetColumnSpan(source, 2);
             source.Margin = new Padding(0, 0, 0, 8);
-            layout.Controls.Add(input, 0, 2);
-            input.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-            input.Margin = new Padding(0, 0, 16, 16);
+            if (input != null)
+            {
+                layout.Controls.Add(input, 0, 2);
+                input.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+                input.Margin = new Padding(0, 0, 16, 16);
+            }
             layout.Controls.Add(action, 1, 2);
             action.Margin = new Padding(0, 0, 0, 16);
             card.Dock = DockStyle.Fill;
@@ -99,7 +102,8 @@ namespace ExamSchedulingSystem
                     body.RowStyles[0].Height = Pixels(form, Math.Clamp(form.ClientSize.Height / 4, 116, 186)) + Pixels(form, 12);
                 bool narrow = form.ClientSize.Width < Pixels(form, 620);
                 layout.SuspendLayout();
-                layout.SetColumnSpan(input, narrow ? 2 : 1);
+                if (input != null)
+                    layout.SetColumnSpan(input, narrow ? 2 : 1);
                 layout.SetCellPosition(action, new TableLayoutPanelCellPosition(narrow ? 0 : 1, narrow ? 3 : 2));
                 layout.SetColumnSpan(action, narrow ? 2 : 1);
                 layout.RowCount = narrow ? 5 : 4;
