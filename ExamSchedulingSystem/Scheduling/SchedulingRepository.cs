@@ -259,6 +259,85 @@ namespace ExamSchedulingSystem.Scheduling.Data
             return table;
         }
 
+        /// <summary>Number of exams per day in one saved schedule (for the "Busiest exam days" chart).</summary>
+        public List<(DateTime Date, int Exams)> GetExamsPerDay(int scheduleId)
+        {
+            const string sql = @"
+                SELECT t.ExamDate, COUNT(DISTINCT ex.ExamID)
+                FROM dbo.Exams ex
+                JOIN dbo.ExamAllocations a ON a.ExamID = ex.ExamID
+                JOIN dbo.TimeSlots t       ON t.SlotID = a.SlotID
+                WHERE ex.ScheduleID = @ScheduleID
+                GROUP BY t.ExamDate
+                ORDER BY t.ExamDate;";
+
+            var list = new List<(DateTime Date, int Exams)>();
+            using var conn = _connectionFactory();
+            conn.Open();
+            using var cmd = new SqlCommand(sql, conn);
+            cmd.Parameters.Add("@ScheduleID", SqlDbType.Int).Value = scheduleId;
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+                list.Add((reader.GetDateTime(0), reader.GetInt32(1)));
+            return list;
+        }
+
+        /// <summary>The exams of one saved schedule with their slots and rooms (for the conflict report).</summary>
+        public List<ExamSpan> LoadExamSpans(int scheduleId)
+        {
+            const string sql = @"
+                SELECT ex.ExamID, c.CourseID, c.CourseName, t.ExamDate, t.StartTime, t.EndTime, r.RoomName
+                FROM dbo.Exams ex
+                JOIN dbo.Courses c          ON c.CourseID = ex.CourseID
+                JOIN dbo.ExamAllocations a  ON a.ExamID   = ex.ExamID
+                JOIN dbo.Rooms r            ON r.RoomID   = a.RoomID
+                JOIN dbo.TimeSlots t        ON t.SlotID   = a.SlotID
+                WHERE ex.ScheduleID = @ScheduleID
+                ORDER BY ex.ExamID, t.ExamDate, t.StartTime, r.RoomName;";
+
+            // One database row per (room, slot): collect the distinct slots and rooms of each exam.
+            var exams = new Dictionary<int, (string CourseId, string CourseName, List<ExamSlotRange> Slots, List<string> Rooms)>();
+            using var conn = _connectionFactory();
+            conn.Open();
+            using var cmd = new SqlCommand(sql, conn);
+            cmd.Parameters.Add("@ScheduleID", SqlDbType.Int).Value = scheduleId;
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                int examId = reader.GetInt32(0);
+                if (!exams.TryGetValue(examId, out var exam))
+                    exams[examId] = exam = (reader.GetString(1), reader.GetString(2),
+                        new List<ExamSlotRange>(), new List<string>());
+
+                var slot = new ExamSlotRange(reader.GetDateTime(3), reader.GetTimeSpan(4), reader.GetTimeSpan(5));
+                if (!exam.Slots.Contains(slot)) exam.Slots.Add(slot);
+                string room = reader.GetString(6);
+                if (!exam.Rooms.Contains(room)) exam.Rooms.Add(room);
+            }
+
+            return exams.Select(e => new ExamSpan(e.Key, e.Value.CourseId, e.Value.CourseName,
+                e.Value.Slots, e.Value.Rooms)).ToList();
+        }
+
+        /// <summary>Every student enrollment with the student's name.</summary>
+        public List<StudentEnrollment> LoadEnrollmentsWithNames()
+        {
+            const string sql = @"
+                SELECT e.StudentID, s.StudentName, e.CourseID
+                FROM dbo.Enrollments e
+                JOIN dbo.Students s ON s.StudentID = e.StudentID
+                ORDER BY e.StudentID, e.CourseID;";
+
+            var list = new List<StudentEnrollment>();
+            using var conn = _connectionFactory();
+            conn.Open();
+            using var cmd = new SqlCommand(sql, conn);
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+                list.Add(new StudentEnrollment(reader.GetString(0), reader.GetString(1), reader.GetString(2)));
+            return list;
+        }
+
         // ---------------------------------------------------------------
         // Manage saved schedules
         // ---------------------------------------------------------------

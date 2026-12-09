@@ -112,6 +112,13 @@ namespace ExamSchedulingSystem.Scheduling.Services
         /// <summary>ScheduleID of the most recent saved schedule, or null.</summary>
         public int? GetLatestScheduleId() => _repo.GetLatestScheduleId();
 
+        /// <summary>Exams per day of one saved schedule (chart data).</summary>
+        public List<(DateTime Date, int Exams)> GetExamsPerDay(int scheduleId) => _repo.GetExamsPerDay(scheduleId);
+
+        /// <summary>Students who have two exams at overlapping times in one saved schedule.</summary>
+        public List<StudentConflict> GetConflicts(int scheduleId)
+            => ScheduleConflictFinder.Find(_repo.LoadExamSpans(scheduleId), _repo.LoadEnrollmentsWithNames());
+
         public DataTable GetSchedules() => _repo.GetSchedules();
         public DataTable GetScheduleDetails(int scheduleId) => _repo.GetScheduleDetails(scheduleId);
         public void UpdateStatus(int scheduleId, string status) => _repo.UpdateStatus(scheduleId, status);

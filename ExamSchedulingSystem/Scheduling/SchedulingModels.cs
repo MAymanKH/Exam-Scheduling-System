@@ -65,6 +65,22 @@ namespace ExamSchedulingSystem.Scheduling.Models
         public string Reason { get; set; } = "";
     }
 
+    /// <summary>One time range of a saved exam (an exam can have several back-to-back slots).</summary>
+    public record ExamSlotRange(DateTime Date, TimeSpan Start, TimeSpan End);
+
+    /// <summary>A saved exam as read from the database: its slots and rooms.</summary>
+    public record ExamSpan(int ExamId, string CourseId, string CourseName,
+        IReadOnlyList<ExamSlotRange> Slots, IReadOnlyList<string> Rooms)
+    {
+        public ExamSlotRange FirstSlot => Slots.OrderBy(s => s.Date).ThenBy(s => s.Start).First();
+        public ExamSlotRange LastSlot => Slots.OrderBy(s => s.Date).ThenBy(s => s.Start).Last();
+    }
+
+    public record StudentEnrollment(string StudentId, string StudentName, string CourseId);
+
+    /// <summary>A student who has two exams of the same schedule at overlapping times.</summary>
+    public record StudentConflict(string StudentId, string StudentName, DateTime Date, ExamSpan First, ExamSpan Second);
+
     /// <summary>Progress of Generate / Save, reported to the GUI (0-100 and a short message).</summary>
     public record GenerationProgress(int Percent, string Message);
 

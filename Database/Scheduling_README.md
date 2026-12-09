@@ -23,6 +23,12 @@ Code: `ExamSchedulingSystem/Scheduling/` — SQL: `Database/Scheduling.sql` (opt
 - **Saved timetable:** the page loads the latest saved schedule when it opens, and again after each Generate.
 - **Demo:** the sample data is tiny, so Generate finishes in milliseconds. Set `DemoDelayMs` in `TimetableForm.cs` (e.g. 150) to see the bar and test Cancel; keep it 0 otherwise.
 
+## One ScheduleID for the grid, the chart and the Conflicts page
+- `ScheduleContext.CurrentScheduleId` holds the schedule shown in the Timetable grid (set by `TimetableForm.ApplySchedule` after Generate and when the page opens).
+- The **Busiest exam days** chart (`GetExamsPerDay`) and the **Conflicts** page (`GetConflicts`, using `ScheduleConflictFinder`) read that same ID from the database. If nothing has been shown yet, they use the latest saved schedule.
+- The Conflicts page is created once and then only hidden/shown, so it reloads every time it becomes visible.
+- A schedule made by the algorithm has no student conflicts by design, so the Conflicts page normally shows 0 rows.
+
 ## Rules enforced
 - No student has two exams in overlapping slots (derived from Enrollments).
 - No room is used twice in overlapping slots.

@@ -2,7 +2,7 @@ namespace ExamSchedulingSystem
 {
     internal sealed class SummaryChart : Control
     {
-        private readonly string title;
+        private string title;
         private (string Label, int Value)[] values = [];
         private readonly string suffix;
 
@@ -19,6 +19,13 @@ namespace ExamSchedulingSystem
             SetStyle(ControlStyles.ResizeRedraw, true);
             AccessibleName = title;
             SetValues(values);
+        }
+
+        internal void SetTitle(string title)
+        {
+            this.title = title;
+            AccessibleName = title;
+            Invalidate();
         }
 
         internal void SetValues(IEnumerable<(string Label, int Value)> values)
