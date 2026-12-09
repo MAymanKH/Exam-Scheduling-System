@@ -23,6 +23,7 @@ namespace ExamSchedulingSystem
         private const int DemoDelayMs = 0;
 
         private CancellationTokenSource? _generateCts;
+        private SummaryChart? _daysChart;
         private readonly Panel pnlProgress = new();
         private readonly ProgressBar pbGenerate = new();
         private readonly Label lblProgress = new();
@@ -38,7 +39,8 @@ namespace ExamSchedulingSystem
             // Show the most recent saved schedule (if any) when the page opens.
             Load += async (_, _) => await ShowLatestScheduleAsync();
             MinimumSize = new Size(400, 500);
-            var chart = SummaryChart.Days();
+            // Filled from the database for the schedule shown in the grid (see ApplySchedule).
+            var chart = _daysChart = new SummaryChart("Busiest exam days", Array.Empty<(string Label, int Value)>());
             chart.Dock = DockStyle.Top;
             Controls.Add(chart);
             Controls.SetChildIndex(chart, 2);
@@ -144,8 +146,8 @@ namespace ExamSchedulingSystem
 
                 // 3) Save, then load the saved rows of the new schedule and show them.
                 int scheduleId = await Task.Run(() => service.Save(result, progress, token), token);
-                var details = await Task.Run(() => service.GetScheduleDetails(scheduleId));
-                ShowTimetable(details);
+                var view = await Task.Run(() => LoadScheduleView(service, scheduleId));
+                ApplySchedule(view);
 
                 // 4) Some courses were left out -> tell the user why.
                 if (result.Unscheduled.Count > 0)
@@ -223,19 +225,42 @@ namespace ExamSchedulingSystem
         private static SchedulingService CreateService()
             => new SchedulingService(new SchedulingRepository(Database.CreateConnection));
 
+        // Everything the page shows for one saved schedule, read from the database.
+        private sealed record ScheduleView(int ScheduleId, DataTable Details, List<(DateTime Date, int Exams)> ExamsPerDay);
+
+        private static ScheduleView LoadScheduleView(SchedulingService service, int scheduleId)
+            => new(scheduleId, service.GetScheduleDetails(scheduleId), service.GetExamsPerDay(scheduleId));
+
+        // The grid, the chart and the Conflicts page all use this same ScheduleID.
+        private void ApplySchedule(ScheduleView view)
+        {
+            if (InvokeRequired)
+            {
+                OnUiThread(() => ApplySchedule(view));
+                return;
+            }
+
+            ScheduleContext.CurrentScheduleId = view.ScheduleId;
+            ShowTimetable(view.Details);
+            _daysChart?.SetTitle($"Busiest exam days · Schedule #{view.ScheduleId}");
+            _daysChart?.SetValues(view.ExamsPerDay
+                .OrderByDescending(d => d.Exams).ThenBy(d => d.Date)
+                .Take(5).Select(d => (d.Date.ToString("dd MMM"), d.Exams)));
+        }
+
         private async Task ShowLatestScheduleAsync()
         {
             try
             {
                 var service = CreateService();
-                var details = await Task.Run(() =>
+                var view = await Task.Run(() =>
                 {
                     int? scheduleId = service.GetLatestScheduleId();
-                    return scheduleId == null ? null : service.GetScheduleDetails(scheduleId.Value);
+                    return scheduleId == null ? null : LoadScheduleView(service, scheduleId.Value);
                 });
 
-                if (details != null && !IsDisposed)
-                    ShowTimetable(details);
+                if (view != null && !IsDisposed)
+                    ApplySchedule(view);
             }
             catch (SqlException)
             {
