@@ -22,8 +22,8 @@ namespace ExamSchedulingSystem
             lblTitle.Font = AppStyle.Heading;
             Padding = new Padding(ResponsiveLayout.Pixels(this, ResponsiveLayout.PageTitleLeft), Padding.Top, Padding.Right, Padding.Bottom);
             lblTitle.Location = new Point(0, ResponsiveLayout.Pixels(this, ResponsiveLayout.PageTitleTop) - Padding.Top);
-            // Show the most recent saved schedule (if any) when the page opens.
-            Load += async (_, _) => await ShowLatestScheduleAsync();
+            foreach (var exam in SampleData.Exams)
+                dgvTimetable.Rows.Add(exam.Course, exam.Date.ToString("dd MMM yyyy"), exam.Start, exam.End, exam.Room, exam.Students);
             MinimumSize = new Size(400, 500);
             var chart = SummaryChart.Days();
             chart.Dock = DockStyle.Top;
@@ -60,7 +60,7 @@ namespace ExamSchedulingSystem
             UseWaitCursor = true;
             try
             {
-                var service = CreateService();
+                var service = new SchedulingService(new SchedulingRepository(Database.CreateConnection));
 
                 // 1) Generate (reads courses, rooms, time slots and enrollments from the database).
                 var result = await Task.Run(() => service.Generate());
@@ -98,51 +98,18 @@ namespace ExamSchedulingSystem
             }
         }
 
-        private static SchedulingService CreateService()
-            => new SchedulingService(new SchedulingRepository(Database.CreateConnection));
-
-        private async Task ShowLatestScheduleAsync()
-        {
-            try
-            {
-                var service = CreateService();
-                var details = await Task.Run(() =>
-                {
-                    int? scheduleId = service.GetLatestScheduleId();
-                    return scheduleId == null ? null : service.GetScheduleDetails(scheduleId.Value);
-                });
-
-                if (details != null && !IsDisposed)
-                    ShowTimetable(details);
-            }
-            catch (SqlException)
-            {
-                // Database unavailable: leave the grid empty (the Dashboard page already reports this).
-            }
-        }
-
-        // One grid row per exam and room. An exam that uses several back-to-back slots
-        // is shown as a single row from the start of its first slot to the end of its last.
         private void ShowTimetable(DataTable details)
         {
             dgvTimetable.Rows.Clear();
-
-            var exams = details.Rows.Cast<DataRow>()
-                .GroupBy(row => (ExamId: (int)row["ExamID"], Room: (string)row["RoomName"]));
-
-            foreach (var exam in exams)
+            foreach (DataRow row in details.Rows)
             {
-                var first = exam.First();
-                var start = exam.Min(row => (TimeSpan)row["StartTime"]);
-                var end = exam.Max(row => (TimeSpan)row["EndTime"]);
-
                 dgvTimetable.Rows.Add(
-                    first["CourseName"],
-                    ((DateTime)first["ExamDate"]).ToString("dd MMM yyyy"),
-                    start.ToString(@"hh\:mm"),
-                    end.ToString(@"hh\:mm"),
-                    first["RoomName"],
-                    first["Students"]);
+                    row["CourseName"],
+                    ((DateTime)row["ExamDate"]).ToString("dd MMM yyyy"),
+                    ((TimeSpan)row["StartTime"]).ToString(@"hh\:mm"),
+                    ((TimeSpan)row["EndTime"]).ToString(@"hh\:mm"),
+                    row["RoomName"],
+                    row["Students"]);
             }
         }
 

@@ -32,7 +32,6 @@ namespace Resource_Form
             pnlData = new Panel();
             lblDataTitle = new Label();
             button1 = new Button();
-            textBox1 = new TextBox();
             label1 = new Label();
             ((System.ComponentModel.ISupportInitialize)dataGridView1).BeginInit();
             pnlData.SuspendLayout();
@@ -69,18 +68,9 @@ namespace Resource_Form
             button1.Name = "button1";
             button1.Size = new Size(242, 52);
             button1.TabIndex = 1;
-            button1.Text = "Import resources";
+            button1.Text = "Refresh resources";
             button1.UseVisualStyleBackColor = false;
             button1.Click += button1_Click;
-            // 
-            // textBox1
-            // 
-            textBox1.Location = new Point(54, 179);
-            textBox1.Name = "textBox1";
-            textBox1.Size = new Size(560, 27);
-            textBox1.ReadOnly = true;
-            textBox1.Text = "Sample data";
-            textBox1.TabIndex = 2;
             // 
             // label1
             // 
@@ -122,7 +112,6 @@ namespace Resource_Form
             BackColor = Color.FromArgb(17, 24, 39);
             ClientSize = new Size(1126, 695);
             Controls.Add(label1);
-            Controls.Add(textBox1);
             Controls.Add(button1);
             Controls.Add(pnlData);
             Name = "ResourcesForm";
@@ -140,7 +129,6 @@ namespace Resource_Form
         private Panel pnlData;
         private Label lblDataTitle;
         private Button button1;
-        private TextBox textBox1;
         private Label label1;
     }
 }

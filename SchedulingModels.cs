@@ -6,11 +6,6 @@ namespace ExamSchedulingSystem.Scheduling.Models
         public string CourseName { get; set; } = "";
         /// <summary>Calculated from Enrollments (not stored).</summary>
         public int EnrolledCount { get; set; }
-        /// <summary>
-        /// How many back-to-back time slots the exam needs. Default 1.
-        /// The database has no column for this yet; see SchedulingService.Generate.
-        /// </summary>
-        public int SlotsNeeded { get; set; } = 1;
     }
 
     public class RoomInfo
@@ -39,24 +34,12 @@ namespace ExamSchedulingSystem.Scheduling.Models
             => $"{ExamDate:yyyy-MM-dd} {StartTime:hh\\:mm}-{EndTime:hh\\:mm}";
     }
 
-    /// <summary>
-    /// One exam: a course, one or more back-to-back time slots, and one or more rooms.
-    /// The same rooms are used for every slot of the exam.
-    /// </summary>
+    /// <summary>One exam: a course, one time slot, and one or more rooms.</summary>
     public class ExamAssignment
     {
         public CourseInfo Course { get; set; } = new CourseInfo();
-        public List<TimeSlotInfo> Slots { get; set; } = new List<TimeSlotInfo>();
+        public TimeSlotInfo Slot { get; set; } = new TimeSlotInfo();
         public List<RoomInfo> Rooms { get; set; } = new List<RoomInfo>();
-
-        public TimeSlotInfo FirstSlot => Slots[0];
-
-        /// <summary>True when any slot of this exam overlaps any of the given slots.</summary>
-        public bool OverlapsWith(IEnumerable<TimeSlotInfo> other)
-        {
-            var otherList = other as IList<TimeSlotInfo> ?? other.ToList();
-            return Slots.Any(mine => otherList.Any(mine.OverlapsWith));
-        }
     }
 
     public class UnscheduledCourse

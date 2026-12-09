@@ -161,19 +161,15 @@ namespace ExamSchedulingSystem.Scheduling.Data
                         examId = (int)cmd.ExecuteScalar()!;
                     }
 
-                    // One allocation row per (room, slot): an exam can use several rooms and several slots.
-                    foreach (var slot in exam.Slots)
+                    foreach (var room in exam.Rooms)
                     {
-                        foreach (var room in exam.Rooms)
-                        {
-                            using var cmd = new SqlCommand(
-                                @"INSERT INTO dbo.ExamAllocations (ExamID, RoomID, SlotID)
-                                  VALUES (@ExamID, @RoomID, @SlotID);", conn, tx);
-                            cmd.Parameters.Add("@ExamID", SqlDbType.Int).Value = examId;
-                            cmd.Parameters.Add("@RoomID", SqlDbType.Int).Value = room.RoomID;
-                            cmd.Parameters.Add("@SlotID", SqlDbType.Int).Value = slot.SlotID;
-                            cmd.ExecuteNonQuery();
-                        }
+                        using var cmd = new SqlCommand(
+                            @"INSERT INTO dbo.ExamAllocations (ExamID, RoomID, SlotID)
+                              VALUES (@ExamID, @RoomID, @SlotID);", conn, tx);
+                        cmd.Parameters.Add("@ExamID", SqlDbType.Int).Value = examId;
+                        cmd.Parameters.Add("@RoomID", SqlDbType.Int).Value = room.RoomID;
+                        cmd.Parameters.Add("@SlotID", SqlDbType.Int).Value = exam.Slot.SlotID;
+                        cmd.ExecuteNonQuery();
                     }
                 }
 
@@ -208,22 +204,7 @@ namespace ExamSchedulingSystem.Scheduling.Data
             return table;
         }
 
-        /// <summary>ScheduleID of the most recently created schedule, or null if none is saved.</summary>
-        public int? GetLatestScheduleId()
-        {
-            const string sql = @"
-                SELECT TOP (1) ScheduleID
-                FROM dbo.Schedules
-                ORDER BY CreatedAt DESC, ScheduleID DESC;";
-
-            using var conn = _connectionFactory();
-            conn.Open();
-            using var cmd = new SqlCommand(sql, conn);
-            object? value = cmd.ExecuteScalar();
-            return value == null || value == DBNull.Value ? null : (int)value;
-        }
-
-        /// <summary>The full timetable of one schedule (one row per exam, room and slot).</summary>
+        /// <summary>The full timetable of one schedule (one row per exam per room).</summary>
         public DataTable GetScheduleDetails(int scheduleId)
         {
             const string sql = @"

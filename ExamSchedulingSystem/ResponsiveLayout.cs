@@ -1,4 +1,4 @@
-namespace ExamSchedulingSystem
+﻿namespace ExamSchedulingSystem
 {
     internal static class ResponsiveLayout
     {
@@ -42,7 +42,7 @@ namespace ExamSchedulingSystem
             return fields;
         }
 
-        internal static void Import(Form form, Label title, Label source, TextBox input, Button action, Panel card, SummaryChart chart)
+        internal static void Import(Form form, Label title, Label source, TextBox? input, Button action, Panel card, SummaryChart? chart, Control? filters = null)
         {
             form.MinimumSize = new Size(400, 400);
             form.AutoScroll = false;
@@ -61,21 +61,34 @@ namespace ExamSchedulingSystem
             layout.Controls.Add(source, 0, 1);
             layout.SetColumnSpan(source, 2);
             source.Margin = new Padding(0, 0, 0, 8);
-            layout.Controls.Add(input, 0, 2);
-            input.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-            input.Margin = new Padding(0, 0, 16, 16);
+            if (input != null)
+            {
+                layout.Controls.Add(input, 0, 2);
+                input.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+                input.Margin = new Padding(0, 0, 16, 16);
+            }
             layout.Controls.Add(action, 1, 2);
             action.Margin = new Padding(0, 0, 0, 16);
             card.Dock = DockStyle.Fill;
             card.Margin = Padding.Empty;
-            var body = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Margin = Padding.Empty };
+            var body = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Margin = Padding.Empty };
             body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            body.RowStyles.Add(new RowStyle(SizeType.Absolute, chart.Height + 12));
+            if (chart != null)
+            {
+                body.RowStyles.Add(new RowStyle(SizeType.Absolute, chart.Height + 12));
+                chart.Dock = DockStyle.Fill;
+                chart.Margin = new Padding(0, 0, 0, 12);
+                body.Controls.Add(chart, 0, body.RowCount++);
+            }
+            if (filters != null)
+            {
+                body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                filters.Dock = DockStyle.Fill;
+                filters.Margin = new Padding(0, 0, 0, 8);
+                body.Controls.Add(filters, 0, body.RowCount++);
+            }
             body.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            chart.Dock = DockStyle.Fill;
-            chart.Margin = new Padding(0, 0, 0, 12);
-            body.Controls.Add(chart, 0, 0);
-            body.Controls.Add(card, 0, 1);
+            body.Controls.Add(card, 0, body.RowCount++);
             var grid = card.Controls.OfType<DataGridView>().Single();
             void SizeGrid() => grid.SetBounds(16, 16, Math.Max(1, card.ClientSize.Width - 32), Math.Max(1, card.ClientSize.Height - 32));
             card.SizeChanged += (_, _) => SizeGrid();
@@ -85,10 +98,12 @@ namespace ExamSchedulingSystem
             form.Controls.Add(layout);
             void Arrange()
             {
-                body.RowStyles[0].Height = Pixels(form, Math.Clamp(form.ClientSize.Height / 4, 116, 186)) + Pixels(form, 12);
+                if (chart != null)
+                    body.RowStyles[0].Height = Pixels(form, Math.Clamp(form.ClientSize.Height / 4, 116, 186)) + Pixels(form, 12);
                 bool narrow = form.ClientSize.Width < Pixels(form, 620);
                 layout.SuspendLayout();
-                layout.SetColumnSpan(input, narrow ? 2 : 1);
+                if (input != null)
+                    layout.SetColumnSpan(input, narrow ? 2 : 1);
                 layout.SetCellPosition(action, new TableLayoutPanelCellPosition(narrow ? 0 : 1, narrow ? 3 : 2));
                 layout.SetColumnSpan(action, narrow ? 2 : 1);
                 layout.RowCount = narrow ? 5 : 4;
@@ -110,6 +125,9 @@ namespace ExamSchedulingSystem
             foreach (var control in content.Controls.Cast<Control>().ToArray()) { control.Anchor = AnchorStyles.Top | AnchorStyles.Left; dashboard.Controls.Add(control); }
             content.Controls.Add(dashboard);
             dashboard.Controls.Add(chart);
+            foreach (var card in cards)
+                foreach (var metric in card.Controls.OfType<Label>().Where(label => label.Font == AppStyle.Metric))
+                    metric.SizeChanged += (_, _) => metric.Left = (card.ClientSize.Width - metric.Width) / 2;
             void Arrange()
             {
                 dashboard.AutoScroll = false;
