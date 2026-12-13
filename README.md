@@ -90,6 +90,6 @@ For another instance, set `Server` to its address or instance name. See the [dat
 
 See the [scheduling module notes](Database/Scheduling_README.md) for the algorithm, transaction, and progress details.
 
-## TCP networking
+## Networking
 
-The TCP client/server module is pending. This version has no TCP server to start, client to connect, or application TCP address and port to configure. The database connection above is used for SQL Server.
+The application's functionality does not require a separate TCP client/server module.
