@@ -1,6 +1,55 @@
 # Exam Scheduling System
 
-CS312 course project for generating university exam timetables. The C# Windows Forms app reads courses, student enrollments, rooms, and time slots from SQL Server. It checks for student and room conflicts, saves the generated timetable, and reports any courses it could not schedule.
+**CS312 | Modern Development Tools | Group 10**
+
+## Project description
+
+A C# Windows Forms desktop application for generating university exam timetables from student enrollments, courses, rooms and available time slots stored in SQL Server.
+
+## Problem definition
+
+Manual exam scheduling requires checking many student registrations, room capacities and overlapping time slots. This can result in conflicting exams, double-booked rooms and insufficient seating.
+
+## Project objectives
+
+- Automate timetable generation while avoiding overlapping student exams and room bookings.
+- Allocate sufficient room capacity for enrolled students.
+- Identify courses that cannot be scheduled and report the reasons.
+- Store generated schedules in the database and provide statistics and conflict reports.
+- Keep the interface responsive during database operations and timetable generation.
+
+## Target users and main actors
+
+- Exam scheduling administrators: primary operators who generate and review timetables.
+- University management: intended beneficiaries who review schedules and statistics.
+- Students: intended beneficiaries of conflict-free exam timetables.
+
+The current application is an administrative desktop tool, not a separate student portal or role-based authentication system.
+
+## Main functional requirements and modules
+
+| Module | Implemented functionality |
+| --- | --- |
+| Dashboard | Database totals, timetable preview and conflict count. |
+| Courses | Read course records, search by code or name and filter by subject. |
+| Students | Load students and enrollments, search by ID or name and display enrollment statistics. |
+| Resources | Browse rooms and time slots; filter by search text, capacity or exam date. |
+| Timetable | Generate, save and reload schedules; show progress, support cancellation and report unscheduled courses. |
+| Conflicts and charts | Inspect conflicts and busiest exam days for the selected saved schedule. |
+
+Course and resource records are browsed through read-only grids; sample input data is supplied by SQL scripts rather than full CRUD screens.
+
+## Technical architecture and technologies
+
+- C#, .NET 8, Windows Forms and Visual Studio 2022.
+- SQL Server and ADO.NET (`Microsoft.Data.SqlClient`), with a shared connection factory in `Database.cs`.
+- `DataTable`, `DataView` and `DataGridView` for database-backed views, search and filtering.
+- Windows Forms event handlers, responsive layouts and custom GDI+ charts (`SummaryChart.cs`).
+- Separate forms, repositories, scheduling models, service and greedy scheduling algorithm in [ExamSchedulingSystem/Scheduling](ExamSchedulingSystem/Scheduling).
+- Transactional saving of the schedule, exams and room allocations; commit on success and rollback on failure or cancellation before commit.
+- Exception handling for database and generation operations, with status messages and control-state restoration.
+
+The greedy algorithm checks student and room overlap and room capacity. It can leave courses unscheduled even when another arrangement might exist.
 
 ## Requirements
 
