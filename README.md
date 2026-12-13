@@ -24,7 +24,7 @@ Manual exam scheduling requires checking many student registrations, room capaci
 - University management: intended beneficiaries who review schedules and statistics.
 - Students: intended beneficiaries of conflict-free exam timetables.
 
-The current application is an administrative desktop tool, not a separate student portal or role-based authentication system.
+The administrative desktop application also includes a read-only remote timetable viewer. The demonstration login does not enforce role-based authentication.
 
 ## Main functional requirements and modules
 
@@ -36,6 +36,7 @@ The current application is an administrative desktop tool, not a separate studen
 | Resources | Browse rooms and time slots; filter by search text, capacity or exam date. |
 | Timetable | Generate, save and reload schedules; show progress, support cancellation and report unscheduled courses. |
 | Conflicts and charts | Inspect conflicts and busiest exam days for the selected saved schedule. |
+| Remote timetable | Share the latest saved timetable with another computer over TCP, without requiring SQL Server on the receiving computer. |
 
 Course and resource records are browsed through read-only grids; sample input data is supplied by SQL scripts rather than full CRUD screens.
 
@@ -90,6 +91,34 @@ For another instance, set `Server` to its address or instance name. See the [dat
 
 See the [scheduling module notes](Database/Scheduling_README.md) for the algorithm, transaction, and progress details.
 
-## Networking
+## TCP networking
 
-The application's functionality does not require a separate TCP client/server module.
+The integrated remote timetable viewer uses `TcpListener` and `TcpClient` to retrieve the latest saved timetable from the host's existing scheduling service. The receiving computer needs the Windows application and .NET runtime, but no SQL Server installation or database credentials.
+
+### Start the server (host computer)
+
+1. Set up SQL Server and generate a timetable using the instructions above.
+2. Open **Remote timetable** in the main sidebar.
+3. For a same-computer test, leave the bind IP at `127.0.0.1` and the port at `5000`.
+4. For a two-computer test, enter the host's local IPv4 address (find it with `ipconfig`), or bind to `0.0.0.0` to listen on all IPv4 interfaces. Allow inbound TCP port 5000 on the Windows private-network firewall if necessary.
+5. Click **Start server**. Keep the host application open. Click **Stop server** when finished.
+
+### Connect the client (receiving computer)
+
+1. Launch the application and select **View remote timetable** on the login screen (no database access is needed).
+2. Enter the host computer's IP address and matching TCP port. For a local test, use `127.0.0.1:5000` in a second application instance, or use the client controls on the host's Remote timetable page.
+3. Click **Fetch timetable**. The grid displays the latest saved schedule. Generate another timetable on the host and fetch again to see the updated data.
+
+### Protocol and asynchronous operations
+
+The client sends the fixed UTF-8 request `GET_SCHEDULE`. The server replies with a four-byte big-endian length followed by a JSON response containing the schedule ID, exam rows or an error. The server handles up to eight clients concurrently; socket operations use async/await and existing synchronous database reads run on worker threads. Connection timeouts, invalid requests, disconnects and unavailable databases are handled without blocking the UI. Stopping the server cancels its listener and outstanding network operations.
+
+The server is opt-in and read-only; it shares timetable fields rather than student identities. The demo protocol does not authenticate or encrypt connections, so use it only with synthetic data on localhost or a trusted private network. Do not expose the port to the internet.
+
+### Test the network feature
+
+- Start the server and fetch a saved timetable; compare the rows with the host's Timetable page.
+- Fetch with no saved timetable and confirm the empty-state message.
+- Stop the server and fetch again to verify connection error handling.
+- Start again and fetch from two clients; verify that the host UI remains responsive.
+

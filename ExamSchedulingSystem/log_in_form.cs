@@ -19,7 +19,17 @@ namespace ExamSchedulingSystem
                 ForeColor = System.Drawing.Color.White,
                 AutoSize = true
             };
-            var card = ResponsiveLayout.Fields(this, title, label1, textBox1, label2, textBox2, linkLabel1, button1);
+            var remote = new LinkLabel
+            {
+                Text = "View remote timetable", AutoSize = true, TabIndex = 4,
+                LinkColor = System.Drawing.Color.FromArgb(165, 180, 252)
+            };
+            remote.LinkClicked += (_, _) =>
+            {
+                using var viewer = new RemoteTimetableForm();
+                viewer.ShowDialog(this);
+            };
+            var card = ResponsiveLayout.Fields(this, title, label1, textBox1, label2, textBox2, linkLabel1, button1, remote);
             card.BackColor = System.Drawing.Color.FromArgb(30, 41, 59);
             card.Padding = new Padding(24);
             title.Margin = new Padding(0, 0, 0, 24);

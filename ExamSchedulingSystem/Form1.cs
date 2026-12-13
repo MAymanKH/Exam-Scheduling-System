@@ -11,6 +11,7 @@ namespace ExamSchedulingSystem
         private Form? activeForm;
         private readonly Button btnCourses = new() { Name = "btnCourses", Text = "Courses" };
         private readonly Button btnConflicts = new() { Name = "btnConflicts", Text = "Conflicts" };
+        private readonly Button btnRemote = new() { Name = "btnRemote", Text = "Remote timetable" };
         private readonly Dictionary<Button, Form> pages = new();
         private readonly Panel dashboard;
         private readonly SummaryChart enrollmentChart = new("Enrollments by subject", []);
@@ -34,7 +35,8 @@ namespace ExamSchedulingSystem
             pnlSidebar.AutoScroll = true;
             pnlSidebar.Controls.Add(btnCourses);
             pnlSidebar.Controls.Add(btnConflicts);
-            var navigation = new[] { btnDashboard, btnTimetable, btnStudents, btnCourses, btnResources, btnConflicts };
+            pnlSidebar.Controls.Add(btnRemote);
+            var navigation = new[] { btnDashboard, btnTimetable, btnStudents, btnCourses, btnResources, btnConflicts, btnRemote };
             int inset = ResponsiveLayout.Pixels(this, 12);
             int buttonHeight = ResponsiveLayout.Pixels(this, 44);
             int gap = ResponsiveLayout.Pixels(this, 8);
@@ -75,6 +77,7 @@ namespace ExamSchedulingSystem
             btnTimetable.Click += btnTimetable_Click;
             btnResources.Click += btnResources_Click;
             btnConflicts.Click += (_, _) => OpenPage(() => new ConflictsForm(), btnConflicts);
+            btnRemote.Click += (_, _) => OpenPage(() => new RemoteTimetableForm(true), btnRemote);
             btnViewSchedule.Click += btnTimetable_Click;
 
             // Select Dashboard when the program starts
@@ -135,7 +138,8 @@ namespace ExamSchedulingSystem
                 btnCourses,
                 btnTimetable,
                 btnResources,
-                btnConflicts
+                btnConflicts,
+                btnRemote
             };
 
             Color normalColor = Color.FromArgb(10, 18, 35);
