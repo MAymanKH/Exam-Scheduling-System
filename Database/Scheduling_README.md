@@ -17,7 +17,7 @@ Code: `ExamSchedulingSystem/Scheduling/` — SQL: `Database/Scheduling.sql` (opt
   - Some courses left out: the schedule is saved and the message lists them.
 
 ## Timetable page: progress, cancel, synchronization
-- **Progress bar + Cancel:** `SchedulingService.Generate/Save` report `GenerationProgress` (0-100 %, message); the form shows it in a bar and a status text. Cancel stops the algorithm, or rolls the transaction back if it is already saving, so nothing is saved.
+- **Progress bar + Cancel:** `SchedulingService.Generate/Save` report `GenerationProgress` (0-100 %, message); the form shows it in a bar and a status text. Cancellation stops generation or rolls back an in-progress save if observed before commit.
 - **One Generate at a time:** a static `SemaphoreSlim(1,1)` gate in `TimetableForm`; a second click is ignored, and the button is disabled while running.
 - **Thread safety:** the work runs in `Task.Run`; progress goes through `Progress<T>` created on the UI thread, and every UI update goes through `OnUiThread` (checks `InvokeRequired`).
 - **Saved timetable:** the page loads the latest saved schedule when it opens, and again after each Generate.
@@ -40,3 +40,7 @@ Code: `ExamSchedulingSystem/Scheduling/` — SQL: `Database/Scheduling.sql` (opt
 ## Known limits
 - The database has no column for "slots needed", so every course gets 1 slot unless `Generate(slotsNeededByCourse)` is given a `CourseID -> slots` dictionary.
 - Greedy algorithm: it may leave courses unscheduled even if a perfect solution exists.
+
+## Remote timetable
+
+The TCP server uses `SchedulingService.GetLatestScheduleId()` and `GetScheduleDetails()` to read the latest saved schedule. It combines consecutive slots per exam and room, matching the timetable grid. Remote clients cannot modify schedules. See [TCP setup](../README.md#tcp-networking).

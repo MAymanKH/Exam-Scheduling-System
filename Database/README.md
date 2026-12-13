@@ -14,3 +14,5 @@
 Module code can use `using var connection = Database.CreateConnection();`, then open the connection with `Open()` or `OpenAsync()`. Each module owns its seed data and queries.
 
 The dashboard reads totals and enrollments from the database and uses the most recently created schedule for the timetable preview and conflict count. It counts each overlapping exam pair once per enrolled student, even when an exam uses multiple rooms. Click **Dashboard** to refresh after data changes.
+
+Only the TCP host requires SQL Server. The remote timetable viewer retrieves saved schedules over TCP without direct database access. See the [networking instructions](../README.md#tcp-networking).
